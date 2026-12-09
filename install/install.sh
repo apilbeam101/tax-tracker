@@ -22,8 +22,8 @@ NODE_MIN_MAJOR=24
 # The Node.js installer package used on macOS when Node is missing and Homebrew is not available.
 # The checksum is from https://nodejs.org/dist/<version>/SHASUMS256.txt and must be updated with
 # the version (see docs/RELEASE_CHECKLIST.md).
-NODE_PKG_VERSION="v26.13.0"
-NODE_PKG_SHA256="445b202997c959dddbd54ad8c82956371b495b03c73d56044a6f82dfb3249c46"
+NODE_PKG_VERSION="v26.15.0"
+NODE_PKG_SHA256="2fc13a2c6e32b393d0d088edfab3751c8fe965651c353108e2f788f984e563fb"
 LABEL="com.apilbeam101.tax-tracker"
 CONFIRM_PURGE_WORD="delete my data"
 
