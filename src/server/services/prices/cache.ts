@@ -29,6 +29,18 @@ export interface PriceService {
   ): Promise<Price[]>
 
   /**
+   * Re-fetch the last few days of prices from the providers, ignoring and overwriting whatever is
+   * cached, and return the latest price held afterwards. Returns null when no provider has data;
+   * throws the last provider failure if none returned data and one failed.
+   */
+  refreshLatest(
+    instrumentId: number,
+    ticker: string,
+    currency: string,
+    today: string,
+  ): Promise<Price | null>
+
+  /**
    * Return the most recent cached price for an instrument (latest date in the price table).
    * Does NOT trigger a live fetch.
    */
@@ -40,6 +52,10 @@ export interface PriceService {
   /** Cached prices with from <= date <= to, oldest first. No live fetch. */
   listCached(instrumentId: number, from: string, to: string): Price[]
 }
+
+// Wide enough to span a long weekend and to correct any recent day cached while its market was
+// still open (a provider's bar for the current day carries the live price in its close field).
+const REFRESH_LOOKBACK_DAYS = 7
 
 function subtractDays(date: string, n: number): string {
   const d = new Date(`${date}T00:00:00Z`)
@@ -90,6 +106,33 @@ export function createPriceService(store: PriceStore, providers: PriceProvider[]
         }
       }
       return []
+    },
+
+    async refreshLatest(instrumentId, ticker, currency, today) {
+      const from = subtractDays(today, REFRESH_LOOKBACK_DAYS)
+      const cachedNewest = store.getLatest(instrumentId)?.priceDate
+      let failure: Error | undefined
+      let stored = false
+      for (const provider of providers) {
+        try {
+          const rows = (await provider.getHistoricalPrices(ticker, currency, from, today)).filter(
+            (r) => parseFloat(r.closePrice) > 0,
+          )
+          if (rows.length === 0) continue
+          for (const r of rows) store.upsert({ instrumentId, ...r })
+          stored = true
+          // A provider that stops short of the newest cached day (an end-of-day feed not yet
+          // published) cannot correct that row, which may be an intraday price from another source.
+          const newest = rows.reduce((max, r) => (r.priceDate > max ? r.priceDate : max), '')
+          if (!cachedNewest || newest >= cachedNewest) break
+        } catch (err) {
+          if (err instanceof LockedError) throw err
+          failure = err as Error
+        }
+      }
+      if (stored) return store.getLatest(instrumentId) ?? null
+      if (failure) throw failure
+      return null
     },
 
     getLatestCached(instrumentId) {

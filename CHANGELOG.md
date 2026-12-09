@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file. Format follows 
 
 ## [Unreleased]
 
+### Added
+
+- `PRICE_REFRESH_TIME` (`HH:MM` in the server's local time, or `off`, the default) refreshes every instrument's latest price once a day, for an app that runs all the time. A refresh that came due while the app was locked or stopped runs as soon as it is next unlocked or started. It can also be set in `config.json`.
+
+### Changed
+
+- Tiingo is only asked for USD instruments. A bare ticker on a GBP or EUR listing could match an unrelated US symbol; those instruments now use the next price provider.
+
+### Fixed
+
+- "Refresh prices" re-fetches the last few days of prices instead of trusting what is cached, so a price saved while the market was open is corrected by the next refresh. When a provider fails, the response from `POST /api/holdings/refresh-prices` carries its error instead of "no price available".
+
 ## [0.1.1] - 2026-11-26
 
 ### Security

@@ -61,6 +61,8 @@ export interface PriceStore {
   earliestDate(instrumentId: number): string | null
   /** Cached prices with from <= date <= to, oldest first. */
   listRange(instrumentId: number, from: string, to: string): Price[]
+  /** When any price was last fetched (UTC, "YYYY-MM-DD HH:MM:SS"), or null if none. */
+  latestFetchedAt(): string | null
   upsert(price: Omit<Price, 'id' | 'fetchedAt'>): Price
 }
 

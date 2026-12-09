@@ -52,6 +52,13 @@ export function createPriceStore(db: Db, cipher: FieldCipher): PriceStore {
       return row.d
     },
 
+    latestFetchedAt() {
+      const row = db.prepare('SELECT MAX(fetched_at) AS t FROM price').get() as {
+        t: string | null
+      }
+      return row.t
+    },
+
     listRange(instrumentId, from, to) {
       return (
         db

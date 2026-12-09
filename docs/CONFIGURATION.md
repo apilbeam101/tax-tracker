@@ -53,6 +53,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `ALPHA_VANTAGE_API_KEY` | | a key | Optional: dividend history import from Alpha Vantage. |
 | `FX_RATE_POLICY` | `hmrc-monthly` | `hmrc-monthly`, `daily-spot` | Exchange rates for converting to GBP. HMRC's monthly rates fall back to the daily rate when a month is missing. |
 | `BACKUP_SCHEDULE` | `daily` in self-configured mode, `off` otherwise | `daily`, `off` | Automatic daily backup into `backups/`. |
+| `PRICE_REFRESH_TIME` | `off` | `HH:MM` (24-hour, server local time), `off` | Refresh every instrument's latest price once a day at this time, for an app that runs all the time. Set `TZ` in a container to choose the zone. Pick a time after the markets you hold have closed (for US stocks, after 21:00 UTC): a refresh during trading hours stores that moment's price, which the next refresh corrects. Runs only while the data is unlocked. A refresh that came due while the app was locked or stopped is made up for as soon as someone unlocks it or it starts; an unattended `ENCRYPTION_KEY` keeps it unlocked so nothing is missed. The Holdings page's "Refresh prices" button does the same on demand. |
 | `RESTORE_RESTART` | `manual` | `manual`, `exit` | `exit`: after a restore is staged from the app, the app exits so that whatever supervises it starts it again with the restored database. |
 | `SECURE_COOKIES` | `auto` | `auto`, `true`, `false` | `auto` marks cookies `Secure` when the request arrived over HTTPS. |
 | `TRUST_PROXY` | off | `true`, `false`, or a comma-separated list of addresses, CIDR ranges, `loopback`, `linklocal`, `uniquelocal` | Which proxies' `X-Forwarded-*` headers to believe. Needed behind a reverse proxy for `SECURE_COOKIES=auto` to see HTTPS. A hop count is not accepted. |
@@ -68,7 +69,7 @@ and issues no session cookie at all, so you cannot sign in.
 
 In self-configured mode the data folder holds `config.json`. It may contain `SESSION_SECRET` and
 these settings only: `HOST`, `PORT`, `FX_RATE_POLICY`, `LOG_LEVEL`, `SECURE_COOKIES`, `TRUST_PROXY`,
-`BACKUP_SCHEDULE`, `RESTORE_RESTART`. The app refuses a file with anything else in it, so key
+`BACKUP_SCHEDULE`, `PRICE_REFRESH_TIME`, `RESTORE_RESTART`. The app refuses a file with anything else in it, so key
 material and API keys can never be kept there. On macOS and Linux it is created readable only by
 its owner.
 `tax-tracker init --interactive` sets the exchange-rate policy in it.

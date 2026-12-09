@@ -21,9 +21,15 @@ function makeStore(cached?: Price): PriceStore & { upserted: Price[] } {
   return {
     upserted,
     get: vi.fn((_, __) => cached),
-    getLatest: vi.fn((id) => upserted.filter((p) => p.instrumentId === id).at(-1) ?? cached),
+    getLatest: vi.fn((id) => {
+      const byDate = new Map<string, Price>()
+      if (cached && cached.instrumentId === id) byDate.set(cached.priceDate, cached)
+      for (const p of upserted) if (p.instrumentId === id) byDate.set(p.priceDate, p)
+      return [...byDate.values()].sort((a, b) => b.priceDate.localeCompare(a.priceDate))[0]
+    }),
     earliestDate: vi.fn(() => null),
     listRange: vi.fn(() => []),
+    latestFetchedAt: vi.fn(() => null),
     upsert: vi.fn((p) => {
       const price = makePrice({ ...p })
       upserted.push(price)
@@ -119,6 +125,103 @@ describe('PriceService — fetchRange', () => {
     const result = await svc.fetchRange(42, 'ACME', 'USD', '2025-06-01', '2025-06-02')
     expect(result).toHaveLength(2)
     expect(store.upsert).toHaveBeenCalledTimes(2)
+  })
+})
+
+// ── refreshLatest ──────────────────────────────────────────────────────────────
+
+describe('PriceService — refreshLatest', () => {
+  const stale = makePrice({ priceDate: '2025-06-02', closePrice: '118.37' })
+  const final = { priceDate: '2025-06-02', closePrice: '117.01', source: 'yahoo' }
+
+  it('re-fetches and overwrites a date that is already cached', async () => {
+    const store = makeStore(stale)
+    const provider = makeProvider(final, 'yahoo')
+    const svc = createPriceService(store, [provider])
+
+    const result = await svc.refreshLatest(42, 'ACME', 'USD', '2025-06-03')
+
+    expect(provider.getHistoricalPrices).toHaveBeenCalledWith(
+      'ACME',
+      'USD',
+      '2025-05-27',
+      '2025-06-03',
+    )
+    expect(store.upsert).toHaveBeenCalledWith({ instrumentId: 42, ...final })
+    expect(result?.closePrice).toBe('117.01')
+  })
+
+  it('falls through to the next provider when the first has no data', async () => {
+    const store = makeStore(undefined)
+    const svc = createPriceService(store, [makeProvider(null, 'tiingo'), makeProvider(final)])
+    const result = await svc.refreshLatest(42, 'ACME', 'USD', '2025-06-03')
+    expect(result?.closePrice).toBe('117.01')
+  })
+
+  it('throws the provider failure when nothing returned data', async () => {
+    const store = makeStore(stale)
+    const failing = makeProvider(null, 'yahoo')
+    ;(failing.getHistoricalPrices as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error('Yahoo Finance HTTP 429'),
+    )
+    const svc = createPriceService(store, [failing])
+    await expect(svc.refreshLatest(42, 'ACME', 'USD', '2025-06-03')).rejects.toThrow('HTTP 429')
+    expect(store.upsert).not.toHaveBeenCalled()
+  })
+
+  it('does not throw when a failed provider is followed by one that has data', async () => {
+    const store = makeStore(undefined)
+    const failing = makeProvider(null, 'tiingo')
+    ;(failing.getHistoricalPrices as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error('Tiingo HTTP 429'),
+    )
+    const svc = createPriceService(store, [failing, makeProvider(final)])
+    const result = await svc.refreshLatest(42, 'ACME', 'USD', '2025-06-03')
+    expect(result?.closePrice).toBe('117.01')
+  })
+
+  it('tries the next provider when the first stops short of the newest cached day', async () => {
+    const intraday = makePrice({ priceDate: '2025-06-03', closePrice: '118.37', source: 'yahoo' })
+    const store = makeStore(intraday)
+    const endOfDayLagging = makeProvider(
+      { priceDate: '2025-06-02', closePrice: '116.00', source: 'tiingo' },
+      'tiingo',
+    )
+    const live = makeProvider(
+      { priceDate: '2025-06-03', closePrice: '117.01', source: 'yahoo' },
+      'yahoo',
+    )
+    const svc = createPriceService(store, [endOfDayLagging, live])
+
+    const result = await svc.refreshLatest(42, 'ACME', 'USD', '2025-06-03')
+
+    expect(live.getHistoricalPrices).toHaveBeenCalled()
+    expect(result?.priceDate).toBe('2025-06-03')
+    expect(result?.closePrice).toBe('117.01')
+  })
+
+  it('stops at the first provider that reaches the newest cached day', async () => {
+    const store = makeStore(makePrice({ priceDate: '2025-06-03', closePrice: '118.37' }))
+    const first = makeProvider({ priceDate: '2025-06-03', closePrice: '117.01', source: 'tiingo' })
+    const second = makeProvider({ priceDate: '2025-06-03', closePrice: '99', source: 'yahoo' })
+    const svc = createPriceService(store, [first, second])
+
+    const result = await svc.refreshLatest(42, 'ACME', 'USD', '2025-06-03')
+
+    expect(second.getHistoricalPrices).not.toHaveBeenCalled()
+    expect(result?.closePrice).toBe('117.01')
+  })
+
+  it('returns null when no provider has data and none failed', async () => {
+    const svc = createPriceService(makeStore(stale), [makeProvider(null)])
+    expect(await svc.refreshLatest(42, 'ACME', 'USD', '2025-06-03')).toBeNull()
+  })
+
+  it('ignores zero or negative prices', async () => {
+    const store = makeStore(undefined)
+    const svc = createPriceService(store, [makeProvider({ ...final, closePrice: '0' })])
+    expect(await svc.refreshLatest(42, 'ACME', 'USD', '2025-06-03')).toBeNull()
+    expect(store.upsert).not.toHaveBeenCalled()
   })
 })
 

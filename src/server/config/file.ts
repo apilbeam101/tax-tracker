@@ -22,6 +22,7 @@ const SETTINGS = [
   'SECURE_COOKIES',
   'TRUST_PROXY',
   'BACKUP_SCHEDULE',
+  'PRICE_REFRESH_TIME',
   'RESTORE_RESTART',
 ] as const
 const ALLOWED = new Set<string>(['SESSION_SECRET', ...SETTINGS])

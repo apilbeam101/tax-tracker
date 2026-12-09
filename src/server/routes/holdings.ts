@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { computeHoldings } from '../services/holdings/valuation.ts'
+import { refreshAllPrices } from '../services/prices/refresh.ts'
 
 // GET /api/holdings
 // Returns current portfolio holdings: pool quantity, cost basis, latest price, unrealised gain.
@@ -23,8 +24,7 @@ export const holdingRoutes: FastifyPluginAsync = async (app) => {
   })
 
   // POST /api/holdings/refresh-prices
-  // Fetches the latest price for every held instrument from the configured provider.
-  // Useful to call before loading the holdings page to ensure prices are current.
+  // Re-fetches the latest prices for every instrument from the providers, overwriting the cache.
   app.post<{ Body: { date?: string } }>(
     '/refresh-prices',
     {
@@ -40,35 +40,7 @@ export const holdingRoutes: FastifyPluginAsync = async (app) => {
     async (req) => {
       const user = req.session.user!
       const today = req.body.date ?? new Date().toISOString().slice(0, 10)
-      const instruments = app.instruments.list(user.tenantId)
-
-      const results: {
-        ticker: string
-        priceDate: string | null
-        closePrice: string | null
-        error: string | null
-      }[] = []
-
-      for (const inst of instruments) {
-        try {
-          const price = await app.priceService.getPrice(inst.id, inst.ticker, inst.currency, today)
-          results.push({
-            ticker: inst.ticker,
-            priceDate: price?.priceDate ?? null,
-            closePrice: price?.closePrice ?? null,
-            error: price ? null : 'no price available',
-          })
-        } catch (err) {
-          results.push({
-            ticker: inst.ticker,
-            priceDate: null,
-            closePrice: null,
-            error: (err as Error).message,
-          })
-        }
-      }
-
-      return results
+      return refreshAllPrices(app.instruments.list(user.tenantId), app.priceService, today)
     },
   )
 

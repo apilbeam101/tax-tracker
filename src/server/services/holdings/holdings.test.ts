@@ -34,6 +34,7 @@ function makePriceService(price: Price | null): PriceService {
   return {
     getPrice: vi.fn(async () => price),
     fetchRange: vi.fn(async () => []),
+    refreshLatest: vi.fn(async () => price),
     getLatestCached: vi.fn(() => undefined),
     earliestCachedDate: vi.fn(() => null),
     listCached: vi.fn(() => []),

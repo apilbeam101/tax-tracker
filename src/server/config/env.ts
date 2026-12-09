@@ -6,6 +6,7 @@
 import { isIP } from 'node:net'
 import { homedir } from 'node:os'
 import type { BackupSchedule } from '../services/backup/scheduler.ts'
+import { type PriceRefreshTime, parsePriceRefreshTime } from '../services/prices/scheduler.ts'
 import { ensureConfigFile } from './file.ts'
 import { resolveDataPaths } from './paths.ts'
 import { readSecret, validateStrongSecret } from './secrets.ts'
@@ -117,6 +118,15 @@ export function buildConfig(env: NodeJS.ProcessEnv = process.env) {
   }
   const backupSchedule: BackupSchedule = backupScheduleRaw === 'daily' ? 'daily' : 'off'
 
+  const priceRefreshRaw = env.PRICE_REFRESH_TIME || 'off'
+  let priceRefreshTime: PriceRefreshTime | null = null
+  if (priceRefreshRaw !== 'off') {
+    priceRefreshTime = parsePriceRefreshTime(priceRefreshRaw) ?? null
+    if (!priceRefreshTime) {
+      errors.push(`PRICE_REFRESH_TIME must be HH:MM (24-hour) or off, got: ${priceRefreshRaw}`)
+    }
+  }
+
   const restoreRestart = env.RESTORE_RESTART || 'manual'
   if (!(RESTORE_RESTARTS as readonly string[]).includes(restoreRestart)) {
     errors.push(
@@ -147,6 +157,7 @@ export function buildConfig(env: NodeJS.ProcessEnv = process.env) {
     secureCookies,
     trustProxy,
     backupSchedule,
+    priceRefreshTime,
     restoreRestart: (restoreRestart === 'exit' ? 'exit' : 'manual') as 'exit' | 'manual',
     logLevel: logLevelRaw,
     gitCommit: env.GIT_COMMIT || 'unknown',
