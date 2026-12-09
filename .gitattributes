@@ -1,3 +1,5 @@
+# Biome requires LF, so keep working trees LF on Windows too (core.autocrlf=true otherwise checks out CRLF and `npm run lint` fails on every file).
+* text=auto eol=lf
 # A CRLF line ending after the shebang or inside a here-document breaks the installer on macOS and Linux.
 install/install.sh text eol=lf
 deploy/systemd/*.service text eol=lf
