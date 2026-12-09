@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. Format follows 
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-09
+
 ### Added
 
 - `PRICE_REFRESH_TIME` (`HH:MM` in the server's local time, or `off`, the default) refreshes every instrument's latest price once a day, for an app that runs all the time. A refresh that came due while the app was locked or stopped runs as soon as it is next unlocked or started. It can also be set in `config.json`.
@@ -11,6 +13,8 @@ All notable changes to this project are documented in this file. Format follows 
 ### Changed
 
 - Tiingo is only asked for USD instruments. A bare ticker on a GBP or EUR listing could match an unrelated US symbol; those instruments now use the next price provider.
+- The macOS installer's fallback Node.js package is 26.15.0.
+- Updated `glob` and `minimatch` (used by `@fastify/static`) to patched versions, which clears a high-severity finding in the container image scan. The app only globs a fixed pattern over its own client files, so request input never reached it.
 
 ### Fixed
 
