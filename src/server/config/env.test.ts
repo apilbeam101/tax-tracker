@@ -24,6 +24,7 @@ const ENV_KEYS = [
   'GIT_COMMIT',
   'AUTO_CONFIG',
   'BACKUP_SCHEDULE',
+  'PRICE_REFRESH_TIME',
   'RESTORE_RESTART',
 ] as const
 
@@ -78,6 +79,7 @@ describe('buildConfig', () => {
       secureCookies: 'auto',
       trustProxy: false,
       backupSchedule: 'off',
+      priceRefreshTime: null,
       restoreRestart: 'manual',
       logLevel: 'info',
       gitCommit: 'unknown',
@@ -125,6 +127,16 @@ describe('buildConfig', () => {
     expect(buildConfig().backupSchedule).toBe('off')
     process.env.BACKUP_SCHEDULE = 'weekly'
     expect(() => buildConfig()).toThrowError(/BACKUP_SCHEDULE must be one of/)
+  })
+
+  it('parses PRICE_REFRESH_TIME as HH:MM, with off or unset disabling it', () => {
+    expect(buildConfig().priceRefreshTime).toBeNull()
+    process.env.PRICE_REFRESH_TIME = 'off'
+    expect(buildConfig().priceRefreshTime).toBeNull()
+    process.env.PRICE_REFRESH_TIME = '22:30'
+    expect(buildConfig().priceRefreshTime).toEqual({ hour: 22, minute: 30 })
+    process.env.PRICE_REFRESH_TIME = '25:00'
+    expect(() => buildConfig()).toThrowError(/PRICE_REFRESH_TIME must be HH:MM/)
   })
 
   it('validates RESTORE_RESTART', () => {

@@ -17,6 +17,19 @@ function mockFetchJson(status: number, body: unknown): void {
   })) as unknown as typeof fetch
 }
 
+describe('Tiingo provider — currency', () => {
+  it.each(['GBP', 'GBX', 'EUR'])('does not look up a %s instrument', async (currency) => {
+    mockFetchJson(200, loadFixture('tiingo-daily.json'))
+    const provider = createTiingoProvider('test-key')
+
+    expect(await provider.getPrice('ACME', currency, '2025-06-02')).toBeNull()
+    expect(
+      await provider.getHistoricalPrices('ACME', currency, '2025-06-02', '2025-06-04'),
+    ).toEqual([])
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+})
+
 describe('Tiingo provider — response parsing (real captured shape, sanitized)', () => {
   it('prefers adjClose over close, applying the split-adjusted price', async () => {
     mockFetchJson(200, loadFixture('tiingo-daily.json'))

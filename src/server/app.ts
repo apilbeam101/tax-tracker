@@ -16,6 +16,7 @@ import { authRoutes } from './routes/auth.ts'
 import { healthRoute } from './routes/health.ts'
 import { startBackupSchedule } from './services/backup/scheduler.ts'
 import { createFxService } from './services/fx/index.ts'
+import { startAutoRefresh } from './services/prices/auto-refresh.ts'
 import { createPriceService } from './services/prices/cache.ts'
 import { createKeyedTiingoProvider } from './services/prices/tiingo.ts'
 import { createYahooProvider } from './services/prices/yahoo.ts'
@@ -127,6 +128,19 @@ export async function buildApp(app: FastifyInstance): Promise<void> {
     warn: (message) => app.log.warn(message),
   })
   app.addHook('onClose', async () => backups.stop())
+
+  if (config.priceRefreshTime) {
+    const priceRefresh = startAutoRefresh({
+      at: config.priceRefreshTime,
+      isLocked: () => app.keyring.isLocked,
+      onUnlock: (listener) => app.keyring.onUnlock(listener),
+      listInstruments: () => app.instruments.list(1),
+      priceService: app.priceService,
+      lastFetchedAt: () => app.prices.latestFetchedAt(),
+      log: app.log,
+    })
+    app.addHook('onClose', async () => priceRefresh.stop())
+  }
 
   // An upgrade whose clean-up did not finish (disk full, file held open by another program) is
   // retried here, before any request is served, until it completes.
